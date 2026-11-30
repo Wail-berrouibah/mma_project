@@ -1,0 +1,100 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 17px;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-cream font-body font-normal text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display font-normal;
+  }
+
+  ::selection {
+    @apply bg-gold text-ink;
+  }
+
+  :focus-visible {
+    outline: 1px solid #c6a568;
+    outline-offset: 3px;
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .container-editorial {
+    @apply mx-auto w-full max-w-content px-5 sm:px-8 lg:px-12;
+  }
+
+  .eyebrow-ed {
+    @apply text-[0.72rem] font-medium uppercase tracking-label text-ink-55;
+  }
+
+  .display-ed {
+    @apply font-display font-normal leading-[0.98] tracking-[-0.01em];
+  }
+
+  .numeric-ed {
+    @apply font-numeric tabular-nums;
+  }
+
+  .btn-ed {
+    @apply inline-flex items-center justify-center gap-2 rounded-xs border border-ink bg-ink px-6 py-3 text-[0.7rem] font-medium uppercase tracking-label text-cream transition-all duration-300 ease-editorial hover:border-ink-80 hover:bg-ink-80 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-ed-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-xs border border-ink-28 bg-transparent px-6 py-3 text-[0.7rem] font-medium uppercase tracking-label text-ink transition-all duration-300 ease-editorial hover:border-ink hover:bg-ink hover:text-cream disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-ed-light {
+    @apply inline-flex items-center justify-center gap-2 rounded-xs border border-cream/40 bg-cream px-6 py-3 text-[0.7rem] font-medium uppercase tracking-label text-ink transition-all duration-300 ease-editorial hover:border-gold hover:bg-gold disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-ed-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xs border border-transparent px-2 py-1 text-[0.7rem] font-medium uppercase tracking-label text-ink-55 transition-colors duration-300 ease-editorial hover:text-ink;
+  }
+
+  .field-ed {
+    @apply w-full rounded-xs border border-ink-18 bg-cream-soft px-4 py-3 text-base font-normal text-ink placeholder:text-ink-28 transition-colors duration-300 focus:border-ink focus:outline-none;
+  }
+
+  .label-ed {
+    @apply mb-2 block text-[0.66rem] font-medium uppercase tracking-label text-ink-55;
+  }
+
+  .panel-ed {
+    @apply rounded-sm border border-ink-18 bg-cream-soft;
+  }
+
+  .hairline {
+    @apply border-ink-18;
+  }
+
+  .link-ed {
+    @apply inline-flex items-center gap-2 text-[0.7rem] font-medium uppercase tracking-label text-ink transition-colors duration-300 hover:text-gold;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
