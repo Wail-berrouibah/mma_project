@@ -27,7 +27,7 @@ export default function AdminCatalog() {
     setError('')
     try {
       const [bookData, categoryData] = await Promise.all([
-        listBooks({ limit: 100 }),
+        listBooks({ limit: 100, all: 1 }),
         listCategories(),
       ])
       setBooks(bookData.books)

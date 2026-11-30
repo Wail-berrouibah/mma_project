@@ -137,6 +137,60 @@ async function seedBooks(connection, categoryIds) {
   console.log(`Added ${created} new sample book(s).`)
 }
 
+async function seedListings(connection) {
+  const email = normaliseEmail(env.seed.adminEmail)
+  const [adminRows] = await connection.execute('SELECT id FROM users WHERE email = ? LIMIT 1', [
+    email,
+  ])
+
+  if (adminRows.length === 0) return
+
+  const sellerId = adminRows[0].id
+  const titles = BOOKS.map((book) => book.title)
+  const [books] = await connection.query(
+    'SELECT id, title FROM books WHERE title IN (?) ORDER BY id ASC',
+    [titles],
+  )
+
+  let created = 0
+
+  for (const [index, book] of books.entries()) {
+    const [existing] = await connection.execute(
+      'SELECT id FROM listings WHERE book_id = ? LIMIT 1',
+      [book.id],
+    )
+
+    if (existing.length > 0) continue
+
+    const format = index % 5 === 4 ? 'digital' : 'physical'
+    const condition = index % 3 === 0 ? 'new' : 'used'
+    const price = (12 + (index % 6) * 2.5).toFixed(2)
+    const stock = format === 'digital' ? 10 : 1 + (index % 3)
+    const exchangeable = format === 'physical' && index % 2 === 0
+    const views = 12 + ((index * 17) % 90)
+
+    await connection.execute(
+      `INSERT INTO listings
+         (user_id, book_id, price, \`condition\`, format, stock, status, exchangeable, views)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        sellerId,
+        book.id,
+        price,
+        condition,
+        format,
+        stock,
+        'active',
+        exchangeable ? 1 : 0,
+        views,
+      ],
+    )
+    created += 1
+  }
+
+  console.log(`Added ${created} sample listing(s) for the admin account.`)
+}
+
 async function main() {
   const connection = await mysql.createConnection({
     host: env.db.host,
@@ -150,6 +204,7 @@ async function main() {
     await seedAdmin(connection)
     const categoryIds = await seedCategories(connection)
     await seedBooks(connection, categoryIds)
+    await seedListings(connection)
     console.log('Seed complete.')
   } finally {
     await connection.end()

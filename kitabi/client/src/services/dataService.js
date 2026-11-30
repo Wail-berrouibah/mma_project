@@ -46,7 +46,7 @@ function hashString(value) {
 
 export function enrichBook(book) {
   if (!book) return book
-  if (book.price !== undefined && book.price !== null) return book
+  if (book.price !== undefined) return book
 
   const hash = hashString(`${book.id}-${book.title}`)
   const condition = CONDITIONS[hash % CONDITIONS.length]
@@ -84,7 +84,6 @@ export async function fetchBooks(params = {}) {
       }),
     )
     all = (data.books || []).map(enrichBook)
-    if (all.length === 0) throw new Error('No catalog data available.')
   } catch {
     source = 'mock'
     all = mockBooks

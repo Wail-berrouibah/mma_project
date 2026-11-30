@@ -10,6 +10,9 @@ import { cn, conditionLabel, formatPrice } from '../../lib/utils'
 export default function BookCard({ book, className, style }) {
   const { addItem } = useCart()
   const [added, setAdded] = useState(false)
+  const available =
+    Number(book.price) > 0 &&
+    (book.stock === undefined || book.stock === null || Number(book.stock) > 0)
 
   useEffect(() => {
     if (!added) return undefined
@@ -20,6 +23,7 @@ export default function BookCard({ book, className, style }) {
   const handleAdd = (event) => {
     event.preventDefault()
     event.stopPropagation()
+    if (!available) return
     addItem(book)
     setAdded(true)
   }
@@ -47,8 +51,9 @@ export default function BookCard({ book, className, style }) {
         <button
           type="button"
           onClick={handleAdd}
-          aria-label={`Add ${book.title} to cart`}
-          className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-xs border border-ink-18 bg-cream/90 text-ink transition-all duration-300 ease-editorial hover:border-ink hover:bg-ink hover:text-cream lg:opacity-0 lg:group-hover:opacity-100"
+          disabled={!available}
+          aria-label={available ? `Add ${book.title} to cart` : `${book.title} is unavailable`}
+          className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-xs border border-ink-18 bg-cream/90 text-ink transition-all duration-300 ease-editorial hover:border-ink hover:bg-ink hover:text-cream disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink-18 disabled:hover:bg-cream/90 disabled:hover:text-ink lg:opacity-0 lg:group-hover:opacity-100"
         >
           {added ? <Check size={15} strokeWidth={1.6} /> : <Plus size={15} strokeWidth={1.6} />}
         </button>

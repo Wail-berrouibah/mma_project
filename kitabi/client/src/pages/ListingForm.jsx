@@ -5,7 +5,7 @@ import Cover from '../components/books/Cover'
 import Badge from '../components/common/Badge'
 import Loader from '../components/common/Loader'
 import { Button } from '../components/common/Button'
-import { useAuth } from '../context/AuthContext'
+import { extractError } from '../services/authService'
 import { fetchCategories } from '../services/dataService'
 import { createListing, getListing, updateListing } from '../services/listingService'
 import { formatPrice } from '../lib/utils'
@@ -37,7 +37,6 @@ export default function ListingForm() {
   const { id } = useParams()
   const editing = Boolean(id)
   const navigate = useNavigate()
-  const { user } = useAuth()
 
   const [form, setForm] = useState(EMPTY)
   const [categories, setCategories] = useState(FALLBACK_CATEGORIES)
@@ -55,15 +54,41 @@ export default function ListingForm() {
   }, [])
 
   useEffect(() => {
-    if (!editing) return
-    const listing = getListing(id)
-    if (!listing) {
-      setMissing(true)
-      setLoading(false)
-      return
+    if (!editing) return undefined
+
+    let active = true
+    setLoading(true)
+
+    getListing(id)
+      .then((listing) => {
+        if (!active) return
+        if (!listing) {
+          setMissing(true)
+          return
+        }
+        setForm({
+          ...EMPTY,
+          title: listing.title || '',
+          author: listing.author || '',
+          category: listing.category?.slug || 'fiction',
+          condition: listing.condition || 'used',
+          format: listing.format || 'physical',
+          price: listing.price === null || listing.price === undefined ? '' : listing.price,
+          description: listing.description || '',
+          exchangeable: Boolean(listing.exchangeable),
+          status: listing.status || 'active',
+        })
+      })
+      .catch(() => {
+        if (active) setMissing(true)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
     }
-    setForm({ ...EMPTY, ...listing })
-    setLoading(false)
   }, [editing, id])
 
   const handleChange = (event) => {
@@ -75,7 +100,7 @@ export default function ListingForm() {
     })
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
 
@@ -92,20 +117,23 @@ export default function ListingForm() {
     setSaving(true)
     try {
       const payload = {
-        ...form,
         title: form.title.trim(),
         author: form.author.trim(),
+        category: form.category,
+        condition: form.condition,
+        format: form.format,
         description: form.description.trim(),
         price: Number(price.toFixed(2)),
-        seller: user?.name || 'Kitabi reader',
+        exchangeable: form.format === 'digital' ? false : form.exchangeable,
+        status: editing ? form.status : 'active',
       }
 
-      if (editing) updateListing(id, payload)
-      else createListing(payload)
+      if (editing) await updateListing(id, payload)
+      else await createListing(payload)
 
       navigate('/seller')
-    } catch {
-      setError('Unable to save this listing. Please try again.')
+    } catch (err) {
+      setError(extractError(err, 'Unable to save this listing. Please try again.'))
     } finally {
       setSaving(false)
     }

@@ -95,13 +95,13 @@ export default function BookDetails() {
   const ownReview = user ? reviews.find((review) => review.user?.id === user.id) : null
 
   const handleAdd = () => {
-    if (!book) return
+    if (!book || !(Number(book.price) > 0)) return
     addItem(book, quantity)
     setAdded(true)
   }
 
   const handleBuyNow = () => {
-    if (!book) return
+    if (!book || !(Number(book.price) > 0)) return
     addItem(book, quantity)
     navigate('/checkout')
   }
@@ -142,6 +142,10 @@ export default function BookDetails() {
       </div>
     )
   }
+
+  const available =
+    Number(book.price) > 0 &&
+    (book.stock === undefined || book.stock === null || Number(book.stock) > 0)
 
   const details = [
     { label: 'ISBN', value: book.isbn || '\u2014', numeric: true },
@@ -276,7 +280,11 @@ export default function BookDetails() {
                 <span className="w-8 text-center text-sm">{quantity}</span>
                 <button
                   type="button"
-                  onClick={() => setQuantity((value) => Math.min(99, value + 1))}
+                  onClick={() =>
+                    setQuantity((value) =>
+                      Math.min(book.stock ? Number(book.stock) : 99, value + 1),
+                    )
+                  }
                   className="grid h-11 w-10 place-items-center text-ink-55 transition-colors hover:text-ink"
                   aria-label="Increase quantity"
                 >
@@ -284,14 +292,25 @@ export default function BookDetails() {
                 </button>
               </div>
 
-              <Button className="flex-1" onClick={handleAdd}>
+              <Button className="flex-1" onClick={handleAdd} disabled={!available}>
                 {added ? <Check size={15} strokeWidth={1.8} /> : <ShoppingBag size={15} strokeWidth={1.6} />}
-                {added ? 'Added to bag' : 'Add to bag'}
+                {available ? (added ? 'Added to bag' : 'Add to bag') : 'Unavailable'}
               </Button>
-              <Button variant="outline" className="flex-1" onClick={handleBuyNow}>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={handleBuyNow}
+                disabled={!available}
+              >
                 Buy now
               </Button>
             </div>
+
+            {!available && (
+              <p className="mt-3 text-[0.75rem] font-normal text-rust">
+                No copies are available right now. Check back after the seller restocks.
+              </p>
+            )}
 
             {book.exchangeable && book.format !== 'digital' && (
               <div className="mt-4 flex items-start gap-3 border border-gold-30 bg-gold/10 p-4">

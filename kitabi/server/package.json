@@ -8,7 +8,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "db:init": "node scripts/initDb.js",
-    "db:migrate": "node scripts/migrateAuth.js",
+    "db:migrate": "node scripts/migrateAuth.js && node scripts/migrateMarketplace.js",
     "db:seed": "node scripts/seed.js"
   },
   "dependencies": {

@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Eye, Package, Pencil, Plus, Trash2, TrendingUp } from 'lucide-react'
 import Cover from '../components/books/Cover'
 import Badge from '../components/common/Badge'
 import EmptyState from '../components/common/EmptyState'
+import Loader from '../components/common/Loader'
 import { Button, ButtonLink } from '../components/common/Button'
-import { useAuth } from '../context/AuthContext'
-import { deleteListing, listListings, updateListing } from '../services/listingService'
-import { listOrdersForEmail } from '../services/orderService'
-import { cn, formatDate, formatPrice, slugToLabel } from '../lib/utils'
+import { deleteListing, listMyListings, updateListing } from '../services/listingService'
+import { listSellerOrders } from '../services/orderService'
+import { extractError } from '../services/authService'
+import { cn, conditionLabel, formatDate, formatPrice } from '../lib/utils'
 
 const TABS = [
   { value: 'listings', label: 'My listings' },
@@ -22,36 +23,77 @@ function statusTone(status) {
 }
 
 export default function SellerDashboard() {
-  const { user } = useAuth()
-  const [listings, setListings] = useState(() => listListings())
+  const [listings, setListings] = useState([])
+  const [orders, setOrders] = useState([])
   const [tab, setTab] = useState('listings')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  const orders = useMemo(() => listOrdersForEmail(user?.email), [user?.email])
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const [listingData, orderData] = await Promise.all([
+        listMyListings({ limit: 200 }),
+        listSellerOrders(),
+      ])
+      setListings(listingData)
+      setOrders(orderData)
+    } catch (err) {
+      setError(extractError(err, 'Unable to load your dashboard.'))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   const stats = useMemo(() => {
     const active = listings.filter((listing) => listing.status === 'active').length
-    const sold = listings.filter((listing) => listing.status === 'sold')
     const views = listings.reduce((total, listing) => total + (Number(listing.views) || 0), 0)
-    const revenue = sold.reduce((total, listing) => total + Number(listing.price || 0), 0)
+    const sold = orders.reduce(
+      (total, order) =>
+        total +
+        (order.items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0),
+      0,
+    )
+    const revenue = orders.reduce(
+      (total, order) => total + Number(order.sellerTotal ?? order.total ?? 0),
+      0,
+    )
     return [
       { label: 'Active listings', value: active, icon: BookOpen },
       { label: 'Total views', value: views, icon: Eye },
-      { label: 'Books sold', value: sold.length, icon: Package },
+      { label: 'Books sold', value: sold, icon: Package },
       { label: 'Revenue', value: formatPrice(revenue), icon: TrendingUp },
     ]
-  }, [listings])
+  }, [listings, orders])
 
-  const refresh = () => setListings(listListings())
-
-  const handleDelete = (listing) => {
+  const handleDelete = async (listing) => {
     if (!window.confirm(`Remove "${listing.title}" from your shelf?`)) return
-    deleteListing(listing.id)
-    refresh()
+    try {
+      await deleteListing(listing.id)
+      await load()
+    } catch (err) {
+      setError(extractError(err, 'Unable to delete this listing.'))
+    }
   }
 
-  const toggleStatus = (listing) => {
-    updateListing(listing.id, { status: listing.status === 'active' ? 'sold' : 'active' })
-    refresh()
+  const toggleStatus = async (listing) => {
+    try {
+      await updateListing(listing.id, {
+        status: listing.status === 'active' ? 'sold' : 'active',
+      })
+      await load()
+    } catch (err) {
+      setError(extractError(err, 'Unable to update the listing.'))
+    }
+  }
+
+  if (loading) {
+    return <Loader label="Opening your shelf" className="py-32" />
   }
 
   return (
@@ -70,6 +112,10 @@ export default function SellerDashboard() {
           <Plus size={14} strokeWidth={1.8} /> New listing
         </ButtonLink>
       </div>
+
+      {error && (
+        <p className="mt-6 border border-rust/25 bg-rust/5 px-4 py-3 text-sm text-rust">{error}</p>
+      )}
 
       <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((stat) => {
@@ -117,7 +163,7 @@ export default function SellerDashboard() {
             {listings.map((listing) => {
               const preview = {
                 ...listing,
-                category: { name: slugToLabel(listing.category) },
+                category: { name: listing.category?.name || 'Book' },
                 year: new Date(listing.createdAt).getFullYear(),
               }
               return (
@@ -132,7 +178,10 @@ export default function SellerDashboard() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={statusTone(listing.status)}>{listing.status}</Badge>
-                      <Badge tone="outline">{listing.condition}</Badge>
+                      <Badge tone={listing.condition === 'used' ? 'used' : 'new'}>
+                        {conditionLabel(listing.condition)}
+                      </Badge>
+                      {listing.format === 'digital' && <Badge tone="digital">Digital</Badge>}
                       {listing.exchangeable && <Badge tone="exchange">Exchange</Badge>}
                     </div>
                     <h2 className="mt-2 truncate font-display text-xl leading-tight">
@@ -148,7 +197,8 @@ export default function SellerDashboard() {
                     <div className="text-right">
                       <p className="numeric-ed text-lg leading-none">{formatPrice(listing.price)}</p>
                       <p className="mt-1 text-[0.66rem] uppercase tracking-label text-ink-55">
-                        <span className="numeric-ed">{listing.views || 0}</span> views
+                        <span className="numeric-ed">{listing.views || 0}</span> views &middot;{' '}
+                        <span className="numeric-ed">{listing.stock}</span> in stock
                       </p>
                     </div>
 
@@ -189,23 +239,29 @@ export default function SellerDashboard() {
         />
       ) : (
         <div className="mt-6 overflow-x-auto border border-ink-18 bg-cream-soft">
-          <table className="w-full min-w-[560px] text-left">
+          <table className="w-full min-w-[620px] text-left">
             <thead>
               <tr className="border-b border-ink-18 text-[0.66rem] uppercase tracking-label text-ink-55">
                 <th className="px-4 py-3 font-medium">Order</th>
                 <th className="px-4 py-3 font-medium">Date</th>
+                <th className="px-4 py-3 font-medium">Buyer</th>
                 <th className="px-4 py-3 font-medium">Items</th>
-                <th className="px-4 py-3 font-medium">Total</th>
+                <th className="px-4 py-3 font-medium">Your total</th>
                 <th className="px-4 py-3 font-medium">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ink-08 text-sm font-normal">
               {orders.map((order) => (
                 <tr key={order.id}>
-                  <td className="numeric-ed px-4 py-3.5 font-medium text-ink">{order.id}</td>
+                  <td className="numeric-ed px-4 py-3.5 font-medium text-ink">
+                    {order.reference || order.id}
+                  </td>
                   <td className="numeric-ed px-4 py-3.5 text-ink-55">{formatDate(order.createdAt)}</td>
+                  <td className="px-4 py-3.5 text-ink-55">{order.shipping?.name || '\u2014'}</td>
                   <td className="numeric-ed px-4 py-3.5 text-ink-55">{order.items?.length || 0}</td>
-                  <td className="numeric-ed px-4 py-3.5">{formatPrice(order.total)}</td>
+                  <td className="numeric-ed px-4 py-3.5">
+                    {formatPrice(order.sellerTotal ?? order.total)}
+                  </td>
                   <td className="px-4 py-3.5">
                     <Badge tone="gold">{order.status}</Badge>
                   </td>

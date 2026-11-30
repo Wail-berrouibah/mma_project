@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, BookOpen, Package, Store, User } from 'lucide-react'
 import Badge from '../components/common/Badge'
@@ -7,8 +7,8 @@ import { Button, ButtonLink } from '../components/common/Button'
 import Modal from '../components/ui/Modal'
 import { useAuth } from '../context/AuthContext'
 import { extractError } from '../services/authService'
-import { listListings } from '../services/listingService'
-import { listOrdersForEmail } from '../services/orderService'
+import { listMyListings } from '../services/listingService'
+import { listOrders } from '../services/orderService'
 import { formatDate, formatPrice } from '../lib/utils'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -16,8 +16,28 @@ const MIN_PASSWORD_LENGTH = 8
 
 export default function Profile() {
   const { user, updateProfile, changePassword, resendVerification } = useAuth()
-  const orders = useMemo(() => listOrdersForEmail(user?.email), [user?.email])
-  const listings = useMemo(() => listListings(), [])
+  const [orders, setOrders] = useState([])
+  const [activeListings, setActiveListings] = useState(0)
+
+  useEffect(() => {
+    let active = true
+
+    Promise.all([listOrders(), listMyListings({ limit: 200 })])
+      .then(([orderData, listingData]) => {
+        if (!active) return
+        setOrders(orderData)
+        setActiveListings(
+          listingData.filter((listing) => listing.status === 'active').length,
+        )
+      })
+      .catch(() => {
+        /* the dashboard can retry when the network recovers */
+      })
+
+    return () => {
+      active = false
+    }
+  }, [user?.id])
 
   const [editOpen, setEditOpen] = useState(false)
   const [editForm, setEditForm] = useState({ name: '', email: '' })
@@ -129,8 +149,6 @@ export default function Profile() {
     }
   }
 
-  const activeListings = listings.filter((listing) => listing.status === 'active').length
-
   const stats = [
     { label: 'Orders', value: orders.length, icon: Package },
     { label: 'Active listings', value: activeListings, icon: Store },
@@ -230,7 +248,9 @@ export default function Profile() {
                 <li key={order.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="numeric-ed text-[0.7rem] font-medium tracking-wide text-ink">{order.id}</span>
+                      <span className="numeric-ed text-[0.7rem] font-medium tracking-wide text-ink">
+                        {order.reference || order.id}
+                      </span>
                       <Badge tone="gold">{order.status}</Badge>
                     </div>
                     <p className="mt-1 text-[0.66rem] uppercase tracking-label text-ink-55">

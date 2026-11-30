@@ -7,6 +7,8 @@ import { authLimiter } from './middleware/rateLimit.js'
 import authRoutes from './routes/authRoutes.js'
 import bookRoutes from './routes/bookRoutes.js'
 import categoryRoutes from './routes/categoryRoutes.js'
+import listingRoutes from './routes/listingRoutes.js'
+import orderRoutes from './routes/orderRoutes.js'
 import reviewRoutes from './routes/reviewRoutes.js'
 
 const app = express()
@@ -22,6 +24,8 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authLimiter, authRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/books', bookRoutes)
+app.use('/api/listings', listingRoutes)
+app.use('/api/orders', orderRoutes)
 app.use('/api/reviews', reviewRoutes)
 
 app.use(notFound)

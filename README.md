@@ -13,10 +13,12 @@ It is organized as a small monorepo with a **React + Vite** client and an **Expr
   - Server-side session invalidation via a per-user token version (logout, password change/reset).
 - **Storefront**
   - Discover/search/filter/sort books, book detail pages, categories.
-  - Cart (localStorage) and checkout flow.
+  - Cart (localStorage) and database-backed checkout with stock checks.
+  - Personal order history with delivery details and status.
   - Digital books, exchange requests, contact page.
 - **Sellers & admin**
-  - Seller dashboard with listings and orders, create/edit listings.
+  - Sellers create, edit, relist, and remove listings; adding a book creates or reuses its catalog entry.
+  - Seller dashboard shows real listings, view counts, stock, sales revenue, and buyer orders.
   - Admin catalog management for books and categories (role-gated).
 - **UI**
   - Editorial Tailwind theme, responsive layouts, accessible forms.
@@ -74,8 +76,8 @@ Then create and seed the database:
 
 ```bash
 npm run db:init      # fresh install: creates the database/tables (drops existing tables)
-npm run db:migrate   # existing database: adds new auth columns without dropping data
-npm run db:seed      # creates the admin account + sample categories/books
+npm run db:migrate   # existing database: adds auth + marketplace columns without dropping data
+npm run db:seed      # creates the admin account + sample categories/books/listings
 npm run dev          # API at http://localhost:5000
 ```
 
@@ -142,8 +144,8 @@ If `SMTP_HOST` is left empty, verification and reset links are printed to the se
 | `npm run dev` | Start API with `node --watch` |
 | `npm start` | Start API once |
 | `npm run db:init` | Create the database and tables (drops existing tables) |
-| `npm run db:migrate` | Add auth columns to an existing `users` table |
-| `npm run db:seed` | Seed admin + sample categories/books |
+| `npm run db:migrate` | Add auth + marketplace columns to an existing schema |
+| `npm run db:seed` | Seed admin + sample categories/books/listings |
 
 ### Client
 
@@ -170,9 +172,18 @@ If `SMTP_HOST` is left empty, verification and reset links are printed to the se
 | POST | `/api/auth/resend-verification` | Bearer | Resend the verification email |
 | GET | `/api/categories` | — | List categories |
 | POST/PUT/DELETE | `/api/categories/:id?` | Admin | Manage categories |
-| GET | `/api/books` | — | List/search books |
-| GET | `/api/books/:id` | — | Book details |
+| GET | `/api/books` | — | List/search books (add `?all=1` for admin to include unlisted titles) |
+| GET | `/api/books/:id` | — | Book details (increments the featured listing's view count) |
 | POST/PUT/DELETE | `/api/books/:id?` | Admin | Manage books |
+| GET | `/api/listings` | — | List active listings |
+| GET | `/api/listings/mine` | Bearer | List the signed-in seller's listings |
+| GET | `/api/listings/:id` | — | Listing details |
+| POST | `/api/listings` | Bearer | Create a listing (creates/reuses its book) |
+| PUT/DELETE | `/api/listings/:id` | Bearer (owner/admin) | Update or remove a listing |
+| GET | `/api/orders` | Bearer | The signed-in buyer's orders |
+| GET | `/api/orders/sales` | Bearer | Orders that include the seller's listings |
+| GET | `/api/orders/:id` | Bearer (owner/admin) | Order details |
+| POST | `/api/orders` | Bearer | Place an order (validates stock, recomputes totals) |
 | GET/POST | `/api/books/:bookId/reviews` | GET public / POST Bearer | Book reviews |
 | PUT/DELETE | `/api/reviews/:id` | Bearer | Edit/delete a review |
 
@@ -196,11 +207,19 @@ After `npm run db:seed`:
 
 Change these values in `kitabi/server/.env` before deploying anywhere real.
 
+## Marketplace flow
+
+1. A seller publishes a listing; the API creates or reuses a catalog book and stores price, condition, format, stock, and exchange settings.
+2. The storefront lists books that have at least one active, in-stock listing and shows the cheapest available copy.
+3. A buyer checks out; the API locks the listings, confirms stock, recomputes the subtotal and delivery fee, records the order, and decrements stock (marking listings sold at zero).
+4. Buyers see their orders under **My account**; sellers see sales and revenue on the **Seller dashboard**.
+
 ## Notes & known limitations
 
-- Cart contents and seller listings/orders use `localStorage` demo services. The database has `listings`, `orders`, and `order_items` tables, but server endpoints for them are not implemented yet.
+- The cart itself is stored in `localStorage`; listings, stock, orders, and order items are persisted in MySQL.
 - Email requires SMTP configuration; otherwise links appear in the server console.
 - A few legacy pages (`Catalog`, `BookDetail`, `Dashboard`) are retained but not routed.
+- Seller payouts and delivery tracking are illustrative; no real payment processor is connected.
 
 ## Security notes
 

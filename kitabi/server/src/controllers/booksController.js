@@ -2,15 +2,32 @@ import { pool } from '../config/db.js'
 import { asyncHandler, HttpError } from '../utils/httpError.js'
 import { toPublicBook } from '../utils/serializers.js'
 
+const BOOK_FROM = `
+    FROM books b
+    JOIN categories c ON c.id = b.category_id
+    LEFT JOIN listings ls ON ls.id = (
+      SELECT l2.id
+        FROM listings l2
+       WHERE l2.book_id = b.id AND l2.status = 'active' AND l2.stock > 0
+       ORDER BY l2.price ASC, l2.id ASC
+       LIMIT 1
+    )
+    LEFT JOIN users su ON su.id = ls.user_id
+`
+
 const BOOK_SELECT = `
   SELECT b.id, b.category_id, b.title, b.author, b.isbn, b.description, b.cover_url,
          b.created_at, b.updated_at,
          c.name AS category_name, c.slug AS category_slug,
-         ROUND(AVG(r.rating), 2) AS rating_average,
-         COUNT(r.id) AS review_count
-    FROM books b
-    JOIN categories c ON c.id = b.category_id
-    LEFT JOIN reviews r ON r.book_id = b.id
+         (SELECT ROUND(AVG(r.rating), 2) FROM reviews r WHERE r.book_id = b.id) AS rating_average,
+         (SELECT COUNT(*) FROM reviews r WHERE r.book_id = b.id) AS review_count,
+         ls.id AS listing_id, ls.price AS price,
+         ls.\`condition\` AS listing_condition, ls.format AS listing_format,
+         ls.stock AS listing_stock, ls.user_id AS seller_id,
+         su.name AS seller_name,
+         (SELECT COUNT(*) FROM listings lc
+           WHERE lc.book_id = b.id AND lc.status = 'active' AND lc.stock > 0) AS listing_count
+    ${BOOK_FROM}
 `
 
 function parseId(value, label) {
@@ -56,7 +73,7 @@ async function ensureCategory(categoryId) {
 
 async function findBook(id) {
   const [rows] = await pool.execute(
-    `${BOOK_SELECT} WHERE b.id = ? GROUP BY b.id, c.id LIMIT 1`,
+    `${BOOK_SELECT} WHERE b.id = ? LIMIT 1`,
     [id],
   )
   if (rows.length === 0) {
@@ -102,20 +119,22 @@ export const listBooks = asyncHandler(async (req, res) => {
     params.push(like, like, like)
   }
 
+  const includeAll = String(req.query.all || '') === '1' || req.query.all === 'true'
+  if (!includeAll) {
+    conditions.push('ls.id IS NOT NULL')
+  }
+
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
 
   const [rows] = await pool.execute(
-    `${BOOK_SELECT} ${where} GROUP BY b.id, c.id
+    `${BOOK_SELECT} ${where}
      ORDER BY b.created_at DESC, b.id DESC
      LIMIT ${limit} OFFSET ${offset}`,
     params,
   )
 
   const [countRows] = await pool.execute(
-    `SELECT COUNT(*) AS total
-       FROM books b
-       JOIN categories c ON c.id = b.category_id
-       ${where}`,
+    `SELECT COUNT(*) AS total ${BOOK_FROM} ${where}`,
     params,
   )
 
@@ -134,6 +153,13 @@ export const listBooks = asyncHandler(async (req, res) => {
 
 export const getBook = asyncHandler(async (req, res) => {
   const row = await findBook(req.params.id)
+
+  if (row.listing_id) {
+    await pool.execute('UPDATE listings SET views = views + 1 WHERE id = ?', [
+      row.listing_id,
+    ])
+  }
+
   res.json({ book: toPublicBook(row) })
 })
 

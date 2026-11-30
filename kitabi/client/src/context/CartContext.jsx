@@ -19,12 +19,14 @@ function readCart() {
 function toCartItem(book, quantity) {
   return {
     id: book.id,
+    listingId: book.listingId || null,
     title: book.title,
     author: book.author || '',
     price: Number(book.price) || 0,
     condition: book.condition || 'new',
     format: book.format || 'physical',
     coverUrl: book.coverUrl || null,
+    stock: book.stock === undefined || book.stock === null ? null : Number(book.stock),
     quantity: Math.min(MAX_QUANTITY, Math.max(1, quantity)),
   }
 }

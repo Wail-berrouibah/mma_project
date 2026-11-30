@@ -3,6 +3,7 @@ export function cn(...values) {
 }
 
 export function formatPrice(value) {
+  if (value === null || value === undefined || value === '') return '\u2014'
   const amount = Number(value)
   if (!Number.isFinite(amount)) return '\u2014'
   return `$${amount.toFixed(2)}`

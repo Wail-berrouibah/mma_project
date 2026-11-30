@@ -6,6 +6,7 @@ import EmptyState from '../components/common/EmptyState'
 import { Button, ButtonLink } from '../components/common/Button'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
+import { extractError } from '../services/authService'
 import { createOrder } from '../services/orderService'
 import { formatPrice } from '../lib/utils'
 
@@ -53,7 +54,7 @@ export default function Checkout() {
     setCard((current) => ({ ...current, [name]: value }))
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
 
@@ -64,18 +65,19 @@ export default function Checkout() {
 
     setSubmitting(true)
     try {
-      const created = createOrder({
-        items: items.map((item) => ({ ...item })),
-        subtotal,
-        shipping,
-        total,
-        customer: { ...form },
+      const created = await createOrder({
+        items: items.map((item) => ({
+          listingId: item.listingId || undefined,
+          bookId: item.id,
+          quantity: item.quantity,
+        })),
+        shipping: { ...form },
       })
       setOrder(created)
       clearCart()
       window.scrollTo({ top: 0, behavior: 'smooth' })
-    } catch {
-      setError('We could not complete the order. Please try again.')
+    } catch (err) {
+      setError(extractError(err, 'We could not complete the order. Please try again.'))
     } finally {
       setSubmitting(false)
     }
@@ -93,8 +95,8 @@ export default function Checkout() {
             Thank you, {order.customer?.name?.split(' ')[0] || 'reader'}.
           </h1>
           <p className="mt-3 text-sm font-normal leading-relaxed text-ink-55">
-            Your order <span className="numeric-ed text-ink">{order.id}</span> is confirmed. A receipt has
-            been sent to {order.email || 'your email address'}.
+            Your order <span className="numeric-ed text-ink">{order.reference || order.id}</span> is
+            confirmed. A receipt has been sent to {order.email || 'your email address'}.
           </p>
 
           <div className="mt-8 divide-y divide-ink-08 border-y border-ink-18 text-left">
