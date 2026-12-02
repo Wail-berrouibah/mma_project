@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useAuth } from './AuthContext'
 
 const CartContext = createContext(null)
 const STORAGE_KEY = 'kitabi_cart'
+const OWNER_KEY = 'kitabi_cart_owner'
 const MAX_QUANTITY = 99
 
 function readCart() {
@@ -13,6 +15,23 @@ function readCart() {
     return parsed.filter((item) => item && item.id !== undefined && Number(item.price) >= 0)
   } catch {
     return []
+  }
+}
+
+function readOwner() {
+  try {
+    return localStorage.getItem(OWNER_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeOwner(owner) {
+  try {
+    if (owner) localStorage.setItem(OWNER_KEY, owner)
+    else localStorage.removeItem(OWNER_KEY)
+  } catch {
+    /* storage unavailable */
   }
 }
 
@@ -32,6 +51,7 @@ function toCartItem(book, quantity) {
 }
 
 export function CartProvider({ children }) {
+  const { user, loading } = useAuth()
   const [items, setItems] = useState(readCart)
 
   useEffect(() => {
@@ -41,6 +61,24 @@ export function CartProvider({ children }) {
       /* storage unavailable */
     }
   }, [items])
+
+  useEffect(() => {
+    if (loading) return
+
+    const currentOwner = user?.id ? String(user.id) : 'guest'
+    const storedOwner = readOwner()
+
+    const isLegacyCart = storedOwner === null && items.length > 0
+    const isSignedOut = storedOwner && storedOwner !== 'guest' && currentOwner === 'guest'
+    const isDifferentUser =
+      storedOwner && storedOwner !== 'guest' && currentOwner !== 'guest' && storedOwner !== currentOwner
+
+    if (isLegacyCart || isSignedOut || isDifferentUser) {
+      setItems([])
+    }
+
+    writeOwner(currentOwner)
+  }, [user, loading, items.length])
 
   const addItem = useCallback((book, quantity = 1) => {
     if (!book) return
